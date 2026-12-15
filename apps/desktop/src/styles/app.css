@@ -1,0 +1,836 @@
+/*
+ * Native-feeling chrome: system font and colours, light/dark from the OS, translucent
+ * window material on macOS (vibrancy) and Windows 11 (Mica). `data-os` is set before paint.
+ * The recorder panel echoes the hardware recorder: charcoal shell, warm-white keycap,
+ * teal status ring, REC light and a teal-on-black OLED strip.
+ */
+:root {
+  color-scheme: light dark;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
+  --text: #1d1d1f;
+  --text-2: rgba(60, 60, 67, 0.75);
+  --text-3: rgba(60, 60, 67, 0.45);
+  --surface: rgba(255, 255, 255, 0.72);
+  --separator: rgba(60, 60, 67, 0.16);
+  --control: rgba(0, 0, 0, 0.05);
+  --control-hover: rgba(0, 0, 0, 0.08);
+  --accent: #007aff;
+  --red: #ff3b30;
+  --radius: 10px;
+  --bg: transparent;
+
+  /* recorder materials. */
+  --shell: #232427;
+  --shell-edge: #34363a;
+  --keycap: #f2efe8;
+  --keycap-edge: #d6d1c6;
+  --signal: #17a6a1;
+  --oled: #08090a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f5f5f7;
+    --text-2: rgba(235, 235, 245, 0.7);
+    --text-3: rgba(235, 235, 245, 0.4);
+    --surface: rgba(255, 255, 255, 0.07);
+    --separator: rgba(255, 255, 255, 0.1);
+    --control: rgba(255, 255, 255, 0.08);
+    --control-hover: rgba(255, 255, 255, 0.12);
+    --accent: #0a84ff;
+    --red: #ff453a;
+    --shell: #1a1b1d;
+    --shell-edge: #2c2e31;
+  }
+}
+
+html[data-os="windows"] {
+  --accent: #005fb8;
+  --red: #c42b1c;
+  --radius: 8px;
+  --surface: rgba(255, 255, 255, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-os="windows"] {
+    --accent: #60cdff;
+    --red: #ff99a4;
+    --surface: rgba(255, 255, 255, 0.05);
+  }
+}
+
+/* No window material on Linux: use the plain system canvas. */
+html[data-os="linux"] {
+  --bg: Canvas;
+  --surface: color-mix(in srgb, CanvasText 4%, Canvas);
+}
+
+@supports (color: AccentColor) {
+  html[data-os="macos"] {
+    --accent: AccentColor;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.35 var(--font);
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html[data-os="windows"] body {
+  font-size: 14px;
+}
+
+/* Room for the macOS traffic lights over the transparent title bar. */
+.titlebar {
+  height: 0;
+}
+
+html[data-os="macos"] .titlebar {
+  height: 28px;
+}
+
+main {
+  padding: 10px 16px 16px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--control);
+  border: 0.5px solid var(--separator);
+  border-radius: 6px;
+  padding: 3px 12px;
+  min-height: 24px;
+}
+
+button:hover {
+  background: var(--control-hover);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 1px;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+
+html[data-os="windows"] button.primary {
+  color: Canvas;
+}
+
+button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.icon-button {
+  background: none;
+  border: 0;
+  padding: 4px;
+  min-height: 0;
+  color: var(--text-2);
+  border-radius: 6px;
+}
+
+kbd {
+  font: inherit;
+  font-weight: 600;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--control);
+  border: 0.5px solid var(--separator);
+  border-bottom-width: 1.5px;
+}
+
+.muted {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+/* --- The recorder panel ------------------------------------ */
+
+.deck {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--shell) 88%, white) 0%, var(--shell) 22%);
+  border: 1px solid var(--shell-edge);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.rec-light {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3a2a22;
+  transition: background 120ms ease, box-shadow 120ms ease;
+}
+
+.recording .rec-light {
+  background: var(--signal);
+  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--signal) 70%, transparent);
+}
+
+.keycap {
+  flex: none;
+  width: 68px;
+  height: 64px;
+  padding: 0;
+  border-radius: 12px;
+  border: 0;
+  background: linear-gradient(180deg, #fbf9f4 0%, var(--keycap) 60%, #e8e3d8 100%);
+  box-shadow:
+    0 4px 0 var(--keycap-edge),
+    0 5px 10px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  display: grid;
+  place-items: center;
+  transform: translateY(-2px);
+  transition: transform 70ms ease, box-shadow 70ms ease;
+  cursor: pointer;
+}
+
+.keycap:hover {
+  background: linear-gradient(180deg, #fffdf9 0%, #f6f3ec 60%, #ebe6db 100%);
+}
+
+.keycap:active,
+.recording .keycap {
+  transform: translateY(1px);
+  box-shadow:
+    0 1px 0 var(--keycap-edge),
+    0 2px 4px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.keycap:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--signal) 60%, transparent);
+  outline-offset: 3px;
+}
+
+.ring {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3.5px solid var(--signal);
+  transition: background 120ms ease;
+}
+
+.recording .ring {
+  background: var(--signal);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--signal) 25%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recording .ring {
+    animation: none;
+  }
+}
+
+.oled {
+  flex: 1;
+  min-width: 0;
+  height: 64px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--oled);
+  box-shadow: inset 0 0 0 1px #000, inset 0 2px 6px rgba(0, 0, 0, 0.8);
+  font-family: var(--mono);
+  color: var(--signal);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.oled-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: 0 0 6px color-mix(in srgb, var(--signal) 45%, transparent);
+}
+
+.oled-sub {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: color-mix(in srgb, var(--signal) 62%, var(--oled));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+}
+
+.bars i {
+  display: block;
+  width: 3px;
+  min-height: 2px;
+  border-radius: 1px;
+  background: var(--signal);
+  transition: height 90ms linear;
+}
+
+.oled.busy #oled-title::after {
+  content: "";
+  animation: dots 1.2s steps(4, end) infinite;
+}
+
+@keyframes dots {
+  0% { content: ""; }
+  25% { content: "."; }
+  50% { content: ".."; }
+  75% { content: "..."; }
+}
+
+.oled.fault {
+  color: #ff5a4d;
+}
+
+/* --- Source + hint row ---------------------------------------------------- */
+
+.source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 2px 2px;
+  min-height: 26px;
+}
+
+.source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 55%;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--control);
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.source-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.source-chip.device {
+  color: var(--text);
+}
+
+.source-chip.device svg {
+  color: var(--signal);
+}
+
+.hint {
+  flex: 1;
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-top: 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 0.5px solid var(--separator);
+  color: var(--text-2);
+}
+
+.banner.error {
+  color: var(--red);
+}
+
+/* --- Grouped lists -------------------------------------------------------- */
+
+.group-title {
+  margin: 16px 4px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+html[data-os="windows"] .group-title {
+  text-transform: none;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 0.5px solid var(--separator);
+  overflow: hidden;
+}
+
+.group:empty {
+  display: none;
+}
+
+.row,
+.list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+  padding: 6px 12px;
+}
+
+.row + .row,
+.row + div > .row:first-child,
+div + .row,
+.list li + li {
+  border-top: 0.5px solid var(--separator);
+}
+
+.list li {
+  cursor: pointer;
+  gap: 10px;
+}
+
+.list li:hover {
+  background: var(--control);
+}
+
+.glyph {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: var(--control);
+  color: var(--text-2);
+}
+
+.glyph.ready {
+  background: color-mix(in srgb, var(--signal) 16%, transparent);
+  color: var(--signal);
+}
+
+.glyph.failed {
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+  color: var(--red);
+}
+
+.spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.item-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.item-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-sub {
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-sub.failed {
+  color: var(--red);
+}
+
+.trash {
+  visibility: hidden;
+}
+
+.list li:hover .trash,
+.trash:focus-visible {
+  visibility: visible;
+}
+
+.empty {
+  text-align: center;
+  margin: 22px 0 8px;
+}
+
+.empty p {
+  margin: 4px 0;
+}
+
+.footer-link {
+  display: block;
+  margin: 14px auto 0;
+  font-size: 12px;
+}
+
+/* --- Settings ------------------------------------------------------------- */
+
+.settings-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-head h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.back {
+  font-size: 13px;
+}
+
+form .row > span:first-child,
+form .row > label:first-child {
+  flex: none;
+}
+
+/* A saved token shows only as a masked placeholder; typing replaces it. */
+.token-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+input:not([type="radio"], [type="checkbox"]),
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--control);
+  border: 0.5px solid var(--separator);
+  border-radius: 6px;
+  padding: 3px 8px;
+  min-height: 24px;
+  width: 180px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+select {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input.keycap-input {
+  width: 96px;
+  text-align: center;
+  font-weight: 600;
+  cursor: pointer;
+  caret-color: transparent;
+}
+
+input.keycap-input.capturing {
+  border-color: var(--accent);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 7px;
+  background: var(--control);
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmented span {
+  display: block;
+  padding: 2px 10px;
+  border-radius: 5px;
+  color: var(--text-2);
+}
+
+.segmented input:checked + span {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.2);
+}
+
+@media (prefers-color-scheme: dark) {
+  .segmented input:checked + span {
+    background: rgba(255, 255, 255, 0.18);
+  }
+}
+
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--accent);
+}
+
+.device-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.dot.on {
+  background: #34c759;
+}
+
+.footnote {
+  margin: 6px 4px 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.banner.note {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--signal) 45%, var(--separator));
+  background: color-mix(in srgb, var(--signal) 9%, var(--surface));
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.row-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.band-paired {
+  margin-right: 4px;
+}
+
+.oled.warn {
+  color: #ffb020;
+}
+
+.banner button {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* --- TALIA Band card ------------------------------------------------------ */
+
+.band-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 10px 8px 8px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 0.5px solid var(--separator);
+}
+
+.band-glyph {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--control);
+  color: var(--text-2);
+}
+
+.band-card:has(.band-pill[data-tone="rec"]) .band-glyph {
+  background: color-mix(in srgb, var(--signal) 16%, transparent);
+  color: var(--signal);
+}
+
+.band-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.band-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.band-pill {
+  padding: 0 6px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  background: var(--control);
+  color: var(--text-2);
+}
+
+.band-pill[data-tone="rec"] {
+  background: color-mix(in srgb, var(--signal) 18%, transparent);
+  color: color-mix(in srgb, var(--signal) 80%, var(--text));
+}
+
+.band-pill[data-tone="busy"] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.band-pill[data-tone="warn"] {
+  background: color-mix(in srgb, #ffb020 20%, transparent);
+  color: color-mix(in srgb, #b07400 70%, var(--text));
+}
+
+.band-pill[data-tone="fault"] {
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+  color: var(--red);
+}
+
+.band-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 1px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.band-meta .sep {
+  color: var(--text-3);
+}
+
+/* A small native-style battery glyph. */
+.battery {
+  position: relative;
+  display: inline-block;
+  width: 19px;
+  height: 9px;
+  padding: 1px;
+  border-radius: 2.5px;
+  border: 1px solid var(--text-3);
+}
+
+.battery::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: 2px;
+  width: 1.5px;
+  height: 3px;
+  border-radius: 0 1px 1px 0;
+  background: var(--text-3);
+}
+
+.battery i {
+  display: block;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--text-2);
+}
+
+.battery.low i {
+  background: var(--red);
+}
+
+.band-card button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.settings-head .brand {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.segmented input:disabled + span {
+  opacity: 0.45;
+}

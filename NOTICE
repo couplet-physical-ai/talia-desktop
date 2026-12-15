@@ -1,0 +1,5 @@
+Copyright 2026 Exowatt, Inc.
+
+The vendored libopus source in `apps/desktop/src-tauri/vendor/opus/` is distributed under its upstream license; retain the accompanying `COPYING` and `AUTHORS` files.
+
+The optional NeMo backend may download NVIDIA software and CUDA components under applicable NVIDIA license terms. Review those terms before use or redistribution. The optional Whisper backend and service image include PyAV/FFmpeg components governed by LGPL terms; preserve required notices when redistributing.

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+    paths:
+      - "apps/desktop/**"
+      - "services/transcribe/**"
+      - ".github/workflows/ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - "services/transcribe/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust stable and Clippy
+        run: rustup toolchain install stable --profile minimal -c clippy && rustup default stable
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libasound2-dev \
+            libxdo-dev \
+            libdbus-1-dev
+      - name: Build frontend
+        working-directory: apps/desktop
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Test and lint Rust
+        working-directory: apps/desktop/src-tauri
+        run: |
+          cargo test --locked
+          cargo build --locked
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --features ble --all-targets -- -D warnings
+      - name: Test transcription service
+        working-directory: services/transcribe
+        run: uv run --locked pytest -q

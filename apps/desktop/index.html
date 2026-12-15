@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>TALIA</title>
+    <script src="/os.js"></script>
+    <link rel="stylesheet" href="/src/styles/app.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <div class="titlebar" data-tauri-drag-region></div>
+
+    <main id="home">
+      <!-- The recorder panel uses a keycap, REC light and OLED strip. -->
+      <section class="deck" id="deck">
+        <span class="rec-light" aria-hidden="true"></span>
+        <button id="record" class="keycap" type="button" aria-label="Start recording">
+          <span class="ring" aria-hidden="true"></span>
+        </button>
+        <div class="oled" aria-live="polite">
+          <div class="oled-main">
+            <span id="oled-title">READY</span>
+            <span class="bars" id="bars" aria-hidden="true"></span>
+          </div>
+          <div class="oled-sub" id="oled-sub">F9 TO RECORD</div>
+        </div>
+      </section>
+
+      <div class="source">
+        <span class="source-chip" id="source-chip">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M8 1.5a2.5 2.5 0 0 0-2.5 2.5v4a2.5 2.5 0 0 0 5 0V4A2.5 2.5 0 0 0 8 1.5zM4 7.5a.75.75 0 0 0-1.5 0 5.5 5.5 0 0 0 4.75 5.45V14.5h1.5v-1.55A5.5 5.5 0 0 0 13.5 7.5a.75.75 0 0 0-1.5 0 4 4 0 0 1-8 0z"/></svg>
+          <span id="source-text">Default microphone</span>
+        </span>
+        <span class="hint" id="hint"></span>
+        <button id="settings-open" class="icon-button" type="button" aria-label="Settings" title="Settings (⌘,)">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></svg>
+        </button>
+      </div>
+
+      <!-- TALIA Band, when one is connected: state, battery, flags and a buzz to find it. -->
+      <section id="band-card" class="band-card" aria-label="TALIA Band" hidden>
+        <span class="band-glyph" id="band-glyph" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 2.5h6l.6 3.4M9 21.5h6l.6-3.4M8.4 5.9 9 2.5M8.4 18.1 9 21.5"/><rect x="5.5" y="5.9" width="13" height="12.2" rx="4"/><circle cx="12" cy="12" r="2.2"/></svg>
+        </span>
+        <div class="band-text">
+          <div class="band-title"><span>TALIA Band</span><span class="band-pill" id="band-state">Ready</span></div>
+          <div class="band-meta">
+            <span class="battery" id="band-battery-icon" aria-hidden="true"><i id="band-battery-fill"></i></span>
+            <span id="band-battery">–</span>
+            <span class="sep" aria-hidden="true">·</span>
+            <span id="band-flags">No flags</span>
+          </div>
+        </div>
+        <button id="band-pair-card" type="button" title="Only a paired Band can record and upload" hidden>Pair</button>
+        <button id="band-buzz" type="button" title="Buzz the Band so you can find it">Buzz to find</button>
+      </section>
+
+      <div id="band-note" class="banner note" role="status" hidden>
+        <span id="band-note-text"></span>
+        <button id="band-note-stop" type="button" hidden>Stop session</button>
+      </div>
+      <div id="error" class="banner error" role="alert" hidden></div>
+      <div id="connect" class="banner" hidden>
+        <span>Configure the local transcription service to create transcripts.</span>
+        <button id="connect-open" class="link" type="button">Connect…</button>
+      </div>
+
+      <h2 class="group-title">Recent</h2>
+      <ul id="recordings" class="group list"></ul>
+      <div id="empty" class="empty">
+        <p>No recordings yet.</p>
+        <p class="muted">Press <kbd id="empty-key">F9</kbd> anywhere, or use your paired TALIA Band.</p>
+      </div>
+      <button id="open-folder" class="link footer-link" type="button">Show recordings folder</button>
+    </main>
+
+    <main id="settings" hidden>
+      <div class="settings-head">
+        <button id="settings-back" class="link back" type="button">‹ Back</button>
+        <h1><span class="brand">TALIA</span> Settings</h1>
+      </div>
+      <form id="settings-form">
+        <h2 class="group-title">Recording</h2>
+        <div class="group">
+          <label class="row">
+            <span>Shortcut</span>
+            <input id="hotkey" name="hotkey" class="keycap-input" readonly title="Click, then press a key" />
+          </label>
+          <div class="row">
+            <span>Behaviour</span>
+            <div class="segmented" role="radiogroup">
+              <label><input type="radio" name="mode" value="toggle" /><span>Press to toggle</span></label>
+              <label><input type="radio" name="mode" value="hold" /><span>Hold</span></label>
+            </div>
+          </div>
+          <label class="row">
+            <span>Microphone</span>
+            <select id="input_device" name="input_device">
+              <option value="">Automatic</option>
+            </select>
+          </label>
+          <label class="row">
+            <span>Start and stop sounds</span>
+            <input id="sounds" name="sounds" type="checkbox" class="switch" />
+          </label>
+        </div>
+        <p class="footnote">Automatic uses the system microphone. <span id="mac-fkey-note" hidden>On a Mac, function keys may need fn; F13–F19 or ⌥⇧R work without it.</span></p>
+
+        <h2 class="group-title">TALIA Band</h2>
+        <div class="group">
+          <div class="row">
+            <span class="device-name"><span class="dot" id="band-dot"></span><span id="band-title">Not connected</span></span>
+            <span class="muted" id="band-detail">Waiting for the Band</span>
+          </div>
+          <div id="band-rows" hidden>
+            <div class="row"><span>Battery</span><span class="muted" id="band-battery-detail"></span></div>
+            <div class="row"><span>Flags this session</span><span class="muted" id="band-flags-detail"></span></div>
+            <div class="row"><span>Firmware</span><span class="muted mono" id="band-fw"></span></div>
+            <div class="row"><span>Hardware</span><span class="muted mono" id="band-hw"></span></div>
+          </div>
+          <div class="row">
+            <span>Paired Band</span>
+            <span class="row-buttons">
+              <span class="muted mono band-paired" id="band-paired">None</span>
+              <button id="band-pair" type="button" hidden>Pair</button>
+              <button id="band-forget" type="button" hidden>Forget Band</button>
+            </span>
+          </div>
+          <div class="row">
+            <span>Connection</span>
+            <div class="segmented" role="radiogroup">
+              <label><input type="radio" name="band_transport" value="off" /><span>Off</span></label>
+              <label><input type="radio" name="band_transport" value="tcp" /><span>Emulator</span></label>
+              <label id="band-ble-option"><input type="radio" name="band_transport" value="ble" /><span>Bluetooth</span></label>
+            </div>
+          </div>
+          <label class="row" data-band="tcp">
+            <span>Emulator address</span>
+            <input id="band_address" name="band_address" placeholder="127.0.0.1:47800" spellcheck="false" />
+          </label>
+          <div class="row" id="band-actions" hidden>
+            <span>Session</span>
+            <span class="row-buttons">
+              <button id="band-buzz-settings" type="button">Buzz to find</button>
+              <button id="band-stop" type="button">Stop session</button>
+            </span>
+          </div>
+        </div>
+        <p class="footnote">Press to record, double-press to flag a pain point, hold to ask. TALIA asks the Band to record; the Band decides. REC shows only when it confirms its microphone and REC light. A session is finalized after its audio is accepted by the configured transcription backend. Only the paired Band can connect and record; pair the one on your wrist (Buzz to find checks which it is). <span id="band-ble-note" hidden>This build has no Bluetooth support.</span></p>
+
+        <h2 class="group-title">Transcription</h2>
+        <div class="group">
+          <div class="row"><span>Service</span><span>Self-hosted transcription</span></div>
+          <div>
+            <label class="row">
+              <span>Server</span>
+              <input id="endpoint" name="endpoint" placeholder="http://127.0.0.1:8787" spellcheck="false" />
+            </label>
+            <div class="row">
+              <label for="api_token">Token</label>
+              <span class="token-field">
+                <button id="api_token_remove" class="link" type="button" hidden>Remove</button>
+                <input id="api_token" name="api_token" type="password" autocomplete="off" spellcheck="false" />
+              </span>
+            </div>
+            <label class="row">
+              <span>Speakers</span>
+              <select id="num_speakers" name="num_speakers">
+                <option value="">Automatic</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+              </select>
+            </label>
+          </div>
+          <label class="row">
+            <span>Upload when recording stops</span>
+            <input id="auto_transcribe" name="auto_transcribe" type="checkbox" class="switch" />
+          </label>
+          <div class="row">
+            <span id="test-result" class="muted">Not checked</span>
+            <button id="test" type="button">Test</button>
+          </div>
+        </div>
+        <p class="footnote">
+          Run the <button id="service-docs" class="link" type="button">self-hosted transcription service</button> to get transcripts.
+        </p>
+        <p class="footnote" id="token-store-note"></p>
+
+        <h2 class="group-title">Storage</h2>
+        <div class="group">
+          <label class="row">
+            <span>Folder</span>
+            <input id="recordings_dir" name="recordings_dir" placeholder="Default" spellcheck="false" />
+          </label>
+        </div>
+
+        <div class="actions">
+          <button id="settings-cancel" type="button">Cancel</button>
+          <button class="primary" type="submit">Save</button>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

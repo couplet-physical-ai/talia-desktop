@@ -1,0 +1,5 @@
+# allowBuilds is read by pnpm 11+, onlyBuiltDependencies by pnpm 10 (CI).
+allowBuilds:
+  esbuild: true
+onlyBuiltDependencies:
+  - esbuild
